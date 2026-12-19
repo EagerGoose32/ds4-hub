@@ -34,7 +34,7 @@ echo "1/4  Checking what's installed"
 missing() {
   local pair
   for pair in ffmpeg:ffmpeg sox:sox sbcenc:sbc-tools espeak-ng:espeak-ng gcc:gcc xdotool:xdotool \
-              notify-send:libnotify-bin paplay:pulseaudio-utils pactl:pulseaudio-utils bluetoothctl:bluez; do
+              notify-send:libnotify-bin paplay:pulseaudio-utils pactl:pulseaudio-utils aplay:alsa-utils bluetoothctl:bluez; do
     command -v "${pair%%:*}" >/dev/null || echo "${pair##*:}"
   done
   [ -e /usr/include/stdio.h ] || echo libc6-dev

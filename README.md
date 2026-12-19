@@ -9,6 +9,7 @@ It also has a ghost in it.
 ## What it does
 
 - **Speaker over Bluetooth:** drop in any audio or video file and play it on the pad. Linux has no audio device for this, so DS4 Hub sends the sound to the controller itself.
+- **Plug sounds:** pick what plays when you connect or pull the cable.
 - **Keybinds:** press or hold any combo to play a sound, talk, rumble, change the light, press a key, open an app, run a command or turn the pad off.
 - **Events:** react when the pad connects, disconnects, gets plugged in, runs low, sits idle or **gets dropped**.
 - **Lights:** one color, breathing, rainbow or battery level, with a brightness slider.
@@ -107,7 +108,7 @@ To update, run `git pull` and then `./install.sh` again. Your settings are kept.
 ## Good to know
 
 - **Mouse mode is off at first.** Turn it on in the Desktop tab, and off again before playing games, because games see the mouse too.
-- **Sound on the pad needs Bluetooth.** On a cable, sounds play on the PC.
+- **Sound on a cable** plays on the pad if it's a second-generation DS4 (the one with a light strip in the touchpad). First-generation pads use the PC's speakers instead.
 - **One controller at a time.**
 - **"Run a command" runs exactly what you type,** as you. Don't paste in commands you don't understand.
 

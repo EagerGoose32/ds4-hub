@@ -4,7 +4,7 @@
 It reads the pad through /dev/hidraw (the raw data the controller sends). The mouse and
 keyboard part lives in desk.py, closing and reopening AntiMicroX in amx.py.
 """
-import collections, json, os, queue, random, re, select, signal, socket, struct, subprocess
+import collections, fcntl, json, os, queue, random, re, select, signal, socket, struct, subprocess
 import sys, tempfile, threading, time, zlib
 import amx
 import desk
@@ -109,6 +109,17 @@ def out_report(bt, flags, rgb=(0, 0, 0), weak=0, strong=0):
     return bytes(r)
 
 
+def wake_usb_speaker(fd, volume):
+    """Wired pads send sound to the headphone jack unless told otherwise. Point it at the speaker and set the volume."""
+    route = bytes((0xE0, 0x00, 0x03))
+    fcntl.ioctl(fd, 0xC0004806 | len(route) << 16, route)     # "set feature report"
+    r = bytearray(32)
+    r[0:3] = bytes((0x05, 0xF0, 0x04))                        # volumes only, not lights or rumble
+    r[19] = r[20] = 0x43
+    r[22], r[23] = round(0x4D * volume / 100), 0x85
+    os.write(fd, r)
+
+
 def desktop_env():
     """Keys, popups and apps need to know which screen is yours. Ask systemd if we weren't told."""
     env = dict(os.environ)
@@ -196,12 +207,14 @@ class Audio(threading.Thread):
             pad = eng.pad
             on_pad = bool(a.get("where") != "pc" and pad and pad["bt"])
             phones = core.bt_headphones() if a.get("where") != "pc" and cfg["use_phones"] else None
+            if pad and not pad["bt"] and not phones and a.get("where") != "pc" and self.play_wired(wav, gen):
+                return
             if phones:
                 cmd = ["paplay", f"--device={phones[0]}", f"--volume={round(655.36 * cfg['phones_volume'])}", wav]
             elif not on_pad:
                 cmd = ["paplay", wav]
                 if a.get("where") != "pc":
-                    eng.note("Pad speaker needs Bluetooth, used the PC instead")
+                    eng.note("Couldn't reach the pad's speaker, used the PC instead")
             else:
                 if not sbc:
                     sbc = os.path.join(d, "say.sbc")
@@ -219,6 +232,29 @@ class Audio(threading.Thread):
             err = self.proc.communicate()[1].decode(errors="replace").strip()
             if self.proc.returncode > 0:
                 eng.note("Sound problem: " + (err.splitlines()[-1] if err else "player failed"))
+
+
+    def play_wired(self, wav, gen):
+        """Try the wired pad's own speaker. False = no luck, use the PC."""
+        for _ in range(6):                       # just plugged in? its sound card needs a moment
+            pad, card = self.eng.pad, core.usb_speaker()
+            if not pad or pad["bt"]:
+                return False
+            if card:
+                try:
+                    wake_usb_speaker(pad["fd"], self.eng.cfg["volume"])
+                except OSError:
+                    return False
+                with self.cv:
+                    if gen != self.gen:
+                        return True              # cancelled
+                    self.proc = subprocess.Popen(["aplay", "-q", "-D", f"plughw:{card},0", wav], stdin=subprocess.DEVNULL,
+                                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.proc.wait()
+                if self.proc.returncode <= 0:    # played, or got cut off on purpose
+                    return True
+            time.sleep(0.4)
+        return False
 
 
 class Light(threading.Thread):
@@ -340,6 +376,7 @@ class Engine:
     def __init__(self):
         self.cfg, self.cfg_time = core.load_config(), None
         self.pad = None              # {"bt", "path", "mac", "fd"}
+        self.wired = False           # last seen on a cable
         self.present = False         # connected, as far as your rules are concerned
         self.gone_at = 0
         self.battery, self.charging, self.full = None, None, False
@@ -500,7 +537,7 @@ class Engine:
                         self.note(f"Can't open the controller ({e.strerror}). Turn it off and on again.")
                     continue
                 self.access_warned = None
-                self.pad = {"bt": bt, "path": path, "mac": mac, "fd": fd}
+                self.pad, self.wired = {"bt": bt, "path": path, "mac": mac, "fd": fd}, not bt
                 self.held, self.sticks, self.fall_at = frozenset(), None, None
                 self.power_raw = None
                 self.touched, self.saver_off = now, False
@@ -517,6 +554,9 @@ class Engine:
                 break
         if not self.pad and self.present and now - self.gone_at > GRACE:
             self.present = False
+            if self.wired:                       # it went away because you pulled the cable
+                for r in self.rules("unplugged"):
+                    self.fire(r)
             self.battery = self.charging = None
             self.note("Controller disconnected")
             for r in self.rules("disconnect"):

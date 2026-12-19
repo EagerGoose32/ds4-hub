@@ -984,6 +984,7 @@ class Hub(Gtk.ApplicationWindow):
         self.pad.bound = bound
         self.pad.queue_draw()
         self.fill_lights()
+        self.fill_plug()
 
     def rule_card(self, r):
         card = Gtk.Box(spacing=8)
@@ -1220,6 +1221,10 @@ class Hub(Gtk.ApplicationWindow):
         col.pack_start(self.snd_msg, False, False, 0)
         self.snd_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         col.pack_start(self.snd_list, False, False, 0)
+        col.pack_start(self.head("Plugging in", "Played when you connect or pull the controller's cable. Lights and the rest are in Events."), False, False, 8)
+        self.plug_grid = Gtk.Grid(row_spacing=8, column_spacing=14)
+        self.plug_grid.get_style_context().add_class("card")
+        col.pack_start(self.plug_grid, False, False, 0)
         col.pack_start(label("Headphones", "h"), False, False, 8)
         h = Gtk.Grid(row_spacing=6, column_spacing=14)
         h.get_style_context().add_class("card")
@@ -1271,7 +1276,34 @@ class Hub(Gtk.ApplicationWindow):
         self.fill_sounds()
         return self.scroller(col)
 
+    def fill_plug(self):
+        for w in self.plug_grid.get_children():
+            w.destroy()
+        sounds = [(sid, s["name"]) for sid, s in self.cfg["sounds"].items()]
+        for y, (event, text) in enumerate((("plugged", "Plugged in"), ("unplugged", "Unplugged"))):
+            now = core.event_sound(self.cfg, event)
+            opts = [("", "Nothing")] + sounds + [("random", "Surprise me (random)")]
+            if now not in dict(opts):
+                opts.append((now, "(missing sound)"))
+
+            def pick(sid, event=event):
+                core.set_event_sound(self.cfg, event, sid)
+                self.save()
+                GLib.idle_add(self.refresh)
+            w = combo(opts, now, pick)
+            w.set_hexpand(True)
+
+            def play(event=event):
+                sid = core.event_sound(self.cfg, event)
+                if sid:
+                    self.do([{"type": "sound", "sound": sid, "where": "pad"}])
+            self.plug_grid.attach(label(text), 0, y, 1, 1)
+            self.plug_grid.attach(w, 1, y, 1, 1)
+            self.plug_grid.attach(icon_button("media-playback-start-symbolic", "Hear it", play), 2, y, 1, 1)
+        self.plug_grid.show_all()
+
     def fill_sounds(self):
+        self.fill_plug()
         for w in self.snd_list.get_children():
             w.destroy()
         for sid, s in self.cfg["sounds"].items():

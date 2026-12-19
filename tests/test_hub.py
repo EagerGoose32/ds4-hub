@@ -75,6 +75,29 @@ def test_loading_never_changes_the_built_in_defaults(home):
     assert core.DESK["map"]["r2"] == "mouse:1"
 
 
+# ---------- plug sounds ----------
+def test_plug_sound_picker_leaves_the_rest_of_the_event_alone():
+    flash = {"type": "light", "color": "#00ff40"}
+    cfg = {"rules": [{"id": "a", "enabled": True, "trigger": {"type": "plugged"}, "actions": [flash]}]}
+    assert core.event_sound(cfg, "plugged") == ""
+    core.set_event_sound(cfg, "plugged", "boing")
+    core.set_event_sound(cfg, "unplugged", "sad")
+    assert (core.event_sound(cfg, "plugged"), core.event_sound(cfg, "unplugged")) == ("boing", "sad")
+    core.set_event_sound(cfg, "plugged", "other")
+    assert core.event_sound(cfg, "plugged") == "other" and len(cfg["rules"]) == 3
+    core.set_event_sound(cfg, "plugged", "")
+    core.set_event_sound(cfg, "unplugged", "")
+    assert cfg["rules"] == [{"id": "a", "enabled": True, "trigger": {"type": "plugged"}, "actions": [flash]}]
+
+
+def test_plug_sound_picker_ignores_events_you_switched_off():
+    off = {"id": "a", "enabled": False, "trigger": {"type": "plugged"}, "actions": [{"type": "sound", "sound": "x"}]}
+    cfg = {"rules": [off]}
+    assert core.event_sound(cfg, "plugged") == ""
+    core.set_event_sound(cfg, "plugged", "")
+    assert cfg["rules"] == [off]
+
+
 # ---------- mouse ----------
 def test_cursor_speed():
     assert desk.cursor(*desk.stick(128, 128), 45) == (0, 0)

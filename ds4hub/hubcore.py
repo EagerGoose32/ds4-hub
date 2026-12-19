@@ -1,8 +1,8 @@
 """Shared stuff for the DS4 Hub: settings file, sound conversion, talking to the engine."""
-import colorsys, copy, json, math, os, re, shutil, socket, subprocess, tempfile, uuid
+import colorsys, copy, glob, json, math, os, re, shutil, socket, subprocess, tempfile, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 # your stuff lives outside the code, so updating or sharing the code can't touch it
 SETTINGS = os.path.expanduser("~/.config/ds4-hub")
 SOUNDS = os.path.expanduser("~/.local/share/ds4-hub/sounds")
@@ -29,8 +29,8 @@ ORDER = ["ps", "share", "options", "touchpad", "l1", "r1", "l2", "r2", "l3", "r3
 EVENTS = {
     "connect": "Controller connects",
     "disconnect": "Controller disconnects",
-    "plugged": "Charger plugged in",
-    "unplugged": "Charger unplugged",
+    "plugged": "Cable plugged in",
+    "unplugged": "Cable unplugged",
     "full": "Fully charged",
     "battery": "Battery gets low",
     "timer": "Every so often",
@@ -139,6 +139,30 @@ def read_lines():
             return [x.strip() for x in f if x.strip() and not x.strip().startswith("#")]
     except OSError:
         return []
+
+
+# ---------- quick "play this when..." pickers (they edit the same rules the Events tab shows) ----------
+def event_sound(cfg, event):
+    """Which sound an event plays: a sound id, "random", or "" for none."""
+    for r in cfg["rules"]:
+        if r["trigger"].get("type") == event and r.get("enabled", True):
+            for a in r.get("actions", []):
+                if a.get("type") == "sound":
+                    return a.get("sound") or ""
+    return ""
+
+
+def set_event_sound(cfg, event, sid):
+    """Change only the sound. Lights, popups and anything else on that event stay as they are."""
+    mine = [r for r in cfg["rules"] if r["trigger"].get("type") == event and r.get("enabled", True)]
+    for r in mine:
+        had = len(r.get("actions", []))
+        r["actions"] = [a for a in r.get("actions", []) if a.get("type") != "sound"]
+        if had and not r["actions"]:
+            cfg["rules"].remove(r)               # it only played a sound
+    if sid:
+        cfg["rules"].append({"id": new_id(), "enabled": True, "trigger": {"type": event},
+                             "actions": [{"type": "sound", "sound": sid, "where": "pad"}]})
 
 
 # ---------- words for the screen ----------
@@ -340,6 +364,18 @@ def bt_headphones():
         # plenty of headphones don't say what they are, so only skip ones that say "speaker" or similar
         if s["name"].startswith("bluez") and form in ("", "headphone", "headset", "hands-free"):
             return s["name"], s.get("description") or s["name"]
+    return None
+
+
+def usb_speaker():
+    """The sound card inside a wired DualShock 4, as a number, or None. Only second-generation pads have one."""
+    for path in glob.glob("/proc/asound/card*/usbid"):
+        try:
+            with open(path) as f:
+                if f.read().strip() == "054c:09cc":
+                    return path.split("/")[3][4:]
+        except OSError:
+            pass                                 # unplugged while we looked
     return None
 
 
