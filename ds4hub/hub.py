@@ -22,6 +22,9 @@ headerbar .title { color: #eeeaec; }
 headerbar button, button { background: #221f25; background-image: none; color: #eeeaec; border: 1px solid #35313a;
   border-radius: 7px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 5px 12px; }
 button:hover { background: #2d2931; }
+headerbar button.titlebutton { background: transparent; border-color: transparent; padding: 4px 8px; }
+headerbar button.titlebutton:hover { background: #2d2931; }
+headerbar button.titlebutton.close:hover { background: #c9252d; color: #ffffff; }
 button:focus, entry:focus, switch:focus { outline: 2px solid #ff5a5f; outline-offset: 1px; }
 button:checked { background: #c9252d; border-color: #e5484d; color: #ffffff; }
 button:disabled { color: #77717b; background: #18161a; }
@@ -40,6 +43,10 @@ stackswitcher button:last-child { border-radius: 0 7px 7px 0; }
 .dim { color: #a79fab; }
 .foot { background: #141316; border-top: 1px solid #2a272c; padding: 6px 14px; color: #a79fab; font-size: 92%; }
 .chip { font-weight: bold; padding: 0 6px; }
+.pill { border-radius: 10px; padding: 3px 10px; font-size: 92%; background: #29262d; color: #a79fab; }
+.pill.ok { background: #16301f; color: #8fe0a6; }
+.pill.wait { background: #33280f; color: #f0c870; }
+.pill.bad { background: #3a1d20; color: #ffb3b5; }
 .warn { background: #3a1d20; color: #ffd9da; padding: 8px 14px; }
 entry, spinbutton, textview text, textview { background: #100f12; color: #eeeaec; border-color: #35313a;
   caret-color: #ff5a5f; box-shadow: none; }
@@ -81,8 +88,35 @@ def label(text, *classes, wrap=False, x=0.0):
     return w
 
 
+# Icon themes don't all agree on names (Mint-Y has no document-edit-symbolic), so each icon
+# gets a few names to try, and the pencil has a last resort drawn right here.
+ICON_FALLBACKS = {"document-edit-symbolic": ["edit-symbolic", "text-editor-symbolic", "accessories-text-editor-symbolic"]}
+DRAWN = {"document-edit-symbolic": """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<path fill="none" stroke="#eeeaec" stroke-width="1.8" stroke-linejoin="round" d="M10.5 2.5l3 3-8 8H2.5v-3z M8.5 4.5l3 3"/></svg>"""}
+
+
+def icon_image(icon):
+    theme = Gtk.IconTheme.get_default()
+    names = [icon, *ICON_FALLBACKS.get(icon, [])]
+    for n in names:
+        if theme.has_icon(n):
+            return Gtk.Image.new_from_icon_name(n, Gtk.IconSize.BUTTON)
+    if icon in DRAWN:
+        try:
+            from gi.repository import GdkPixbuf
+            scale = Gdk.Display.get_default().get_monitor(0).get_scale_factor()
+            ld = GdkPixbuf.PixbufLoader.new_with_type("svg")
+            ld.set_size(16 * scale, 16 * scale)
+            ld.write(DRAWN[icon].encode())
+            ld.close()
+            return Gtk.Image.new_from_surface(Gdk.cairo_surface_create_from_pixbuf(ld.get_pixbuf(), scale, None))
+        except (GLib.Error, AttributeError, TypeError):
+            pass                         # no SVG loader: fall through to the theme's missing-icon picture
+    return Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+
+
 def icon_button(icon, tip, fn):
-    b = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+    b = Gtk.Button(image=icon_image(icon))
     b.set_tooltip_text(tip)
     b.get_accessible().set_name(tip)
     b.get_style_context().add_class("flat")
@@ -135,6 +169,42 @@ def slider(value, lo, hi, step, fn):
     w.set_hexpand(True)
     w.connect("value-changed", lambda s: fn(int(s.get_value())))
     return no_wheel(w)
+
+
+def pill():
+    """A little status tag: green when all is well, amber when it's waiting on something."""
+    w = label("", "pill", wrap=True)
+    w.set_max_width_chars(36)
+    w.set_valign(Gtk.Align.CENTER)
+    return w
+
+
+def set_pill(w, text):
+    sty = w.get_style_context()
+    for c in ("ok", "wait", "bad"):
+        sty.remove_class(c)
+    if text in ("Working", "Watching"):
+        sty.add_class("ok")
+    elif "isn't running" in text:
+        sty.add_class("bad")
+    elif text != "Off":
+        sty.add_class("wait")
+    w.set_text(text)
+
+
+def switch_row(title, hint, active, fn):
+    """A setting you flip: words on the left, switch on the right. Returns (row, switch)."""
+    sw = Gtk.Switch(active=active, valign=Gtk.Align.CENTER)
+    sw.connect("notify::active", lambda w, _p: fn(w.get_active()))
+    words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+    words.pack_start(label(title), False, False, 0)
+    if hint:
+        words.pack_start(label(hint, "dim", wrap=True), False, False, 0)
+    b = Gtk.Box(spacing=12)
+    b.pack_start(words, True, True, 0)
+    b.pack_start(sw, False, False, 0)
+    sw.get_accessible().set_name(title)
+    return b, sw
 
 
 def row(*widgets, gap=8):
@@ -774,8 +844,8 @@ class Hub(Gtk.ApplicationWindow):
             who = ", ".join(x.capitalize() for x in st.get("rivals") or [])
             self.rival.set_text(f"{who} also has the pad open, so it can flash its own color. The hub puts yours right back.")
             self.rival.set_visible(bool(who))
-            self.saver_now.set_text(st.get("saver", "The engine isn't running"))
-            self.desk_now.set_text(st.get("desk", "The engine isn't running"))
+            set_pill(self.saver_now, st.get("saver", "The engine isn't running"))
+            set_pill(self.desk_now, st.get("desk", "The engine isn't running"))
             self.phones_now.set_text("Connected now: " + (st.get("phones") or "none"))
             c = st.get("light", "#000040")
             rgb = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -832,9 +902,9 @@ class Hub(Gtk.ApplicationWindow):
             d["on"] = w.get_active()
             self.save()
         sw.connect("notify::active", flip)
-        col.pack_start(self.head("Desktop controls", "Use the pad as a mouse and keyboard, no AntiMicroX needed.", sw), False, False, 0)
-        self.desk_now = label("", "dim", wrap=True)
-        col.pack_start(self.desk_now, False, False, 0)
+        self.desk_now = pill()
+        col.pack_start(self.head("Desktop controls", "Use the pad as a mouse and keyboard, no AntiMicroX needed.",
+                                 self.desk_now, sw), False, False, 0)
 
         def put(key):
             def fn(v):
@@ -848,14 +918,14 @@ class Hub(Gtk.ApplicationWindow):
         g.attach(label("Scroll speed (right stick)"), 0, 1, 1, 1)
         g.attach(slider(d["scroll"], 2, 40, 1, put("scroll")), 1, 1, 1, 1)
         g.attach(label("Same numbers as in AntiMicroX.", "dim"), 1, 2, 1, 1)
-        col.pack_start(g, False, False, 0)
-        kodi = Gtk.CheckButton(label="Stand aside while Kodi is in front, so it can read the pad itself", active=d["kodi_aside"])
 
-        def kodi_flip(w):
-            d["kodi_aside"] = w.get_active()
+        def kodi_flip(on):
+            d["kodi_aside"] = on
             self.save()
-        kodi.connect("toggled", kodi_flip)
-        col.pack_start(kodi, False, False, 0)
+        kodi, _ = switch_row("Stand aside while Kodi is in front", "So Kodi can read the pad itself.", d["kodi_aside"], kodi_flip)
+        kodi.set_margin_top(8)
+        g.attach(kodi, 0, 3, 2, 1)
+        col.pack_start(g, False, False, 0)
         col.pack_start(self.head("What the buttons do", "Hold PS for the second column. Let go and you're back to normal.",
                                  button("Reset buttons", self.reset_desk)), False, False, 8)
         self.desk_grid = Gtk.Grid(row_spacing=6, column_spacing=14)
@@ -1074,7 +1144,7 @@ class Hub(Gtk.ApplicationWindow):
         g.attach(label("0 turns the light off completely.", "dim"), 1, 1, 1, 1)
         sw = Gtk.Switch(active=sv["on"], halign=Gtk.Align.START, valign=Gtk.Align.CENTER, tooltip_text="On / off")
         g.attach(label("Battery saver"), 0, 2, 1, 1)
-        self.saver_now = label("", "dim")
+        self.saver_now = pill()
         g.attach(row(sw, self.saver_now, gap=12), 1, 2, 1, 1)
 
         def pick(key, options):
@@ -1215,8 +1285,10 @@ class Hub(Gtk.ApplicationWindow):
         self.add_btn = button("Add sounds", self.pick_files, go=True)
         col.pack_start(self.head("Sounds", "Drop any audio or video file here, or click Add.",
                                  button("Stop", lambda: core.ask("stop")), self.add_btn), False, False, 0)
-        self.trim = Gtk.CheckButton(label="Cut silence off the start and end of new sounds", active=True)
-        col.pack_start(self.trim, False, False, 0)
+        trim, self.trim = switch_row("Cut silence off new sounds", "Trims the quiet bits at the start and end when you add a file.",
+                                     True, lambda _on: None)
+        trim.get_style_context().add_class("card")
+        col.pack_start(trim, False, False, 0)
         self.snd_msg = label("", "dim", wrap=True)
         col.pack_start(self.snd_msg, False, False, 0)
         self.snd_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
