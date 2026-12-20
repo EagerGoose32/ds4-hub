@@ -133,6 +133,8 @@ To update, run `git pull` and then `./install.sh` again. Your settings are kept.
 
 Run the tests with `python3 -m pytest`. They don't need a controller.
 
+To retake the screenshots above, run `xvfb-run -a tools/screenshots.py`. It fakes a connected pad and never touches your own settings. Add `--all /some/folder` to get every tab and two dialogs.
+
 ## Credits
 
 - [AntiMicroX](https://github.com/AntiMicroX/antimicrox) (GPL-3.0): the cursor speed and stick curve in `desk.py` come from its source.
