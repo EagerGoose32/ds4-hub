@@ -70,6 +70,16 @@ def test_old_settings_get_the_new_options(home):
     assert cfg["desk"]["mouse"] == 80 and cfg["desk"]["map"]["r2"] == "mouse:1"
 
 
+def test_cut_silence_is_on_at_first_and_remembered_after(home):
+    assert core.load_config()["trim"]
+    (home / "config.json").write_text(json.dumps({"light": {"mode": "solid"}}))     # from before it was saved
+    assert core.load_config()["trim"]
+    cfg = core.load_config()
+    cfg["trim"] = False
+    core.save_json(core.CONFIG, cfg)
+    assert core.load_config()["trim"] is False
+
+
 def test_loading_never_changes_the_built_in_defaults(home):
     core.load_config()["desk"]["map"]["r2"] = ""
     assert core.DESK["map"]["r2"] == "mouse:1"

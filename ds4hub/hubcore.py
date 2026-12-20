@@ -94,6 +94,7 @@ OSK = ("dbus-send --print-reply --type=method_call --dest=org.onboard.Onboard /o
 EMPTY = {
     "desk": DESK,
     "paused": False, "rules": [], "sounds": {}, "volume": 100, "use_phones": False, "phones_volume": 40, "wake_ms": 600,
+    "trim": True,                      # cut the silence off the start and end of sounds you add
     "light": {"mode": "default", "color": "#ff0000", "speed": 4, "bright": 100},
     # sleep: light off after this many seconds untouched. below/dim: at this battery %, no brighter than this.
     # off: pad off after this many minutes untouched. 0 = never, for all of them but dim.
