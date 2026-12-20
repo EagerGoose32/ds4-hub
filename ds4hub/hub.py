@@ -1428,8 +1428,11 @@ class Hub(Gtk.ApplicationWindow):
         self.add_btn = button("Add sounds", self.pick_files, go=True)
         col.pack_start(self.head("Sounds", "Drop any audio or video file here, or click Add.",
                                  button("Stop", lambda: core.ask("stop")), self.add_btn), False, False, 0)
+        def trim_flip(on):
+            self.cfg["trim"] = on
+            self.save()
         trim, self.trim = switch_row("Cut silence off new sounds", "Trims the quiet bits at the start and end when you add a file.",
-                                     True, lambda _on: None)
+                                     self.cfg["trim"], trim_flip)
         trim.get_style_context().add_class("card")
         col.pack_start(trim, False, False, 0)
         self.snd_msg = label("", "dim", wrap=True)
