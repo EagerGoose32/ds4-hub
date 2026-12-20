@@ -72,6 +72,16 @@ scrollbar, scrollbar trough { background: transparent; border: none; }
 scrollbar slider { background: #4a454f; }
 tooltip, tooltip.background { background: #1c1a1f; color: #eeeaec; }
 .drop { border: 2px dashed #ff5a5f; border-radius: 10px; }
+scrolledwindow, viewport { background-color: #0c0b0d; }
+scrolledwindow undershoot.top, scrolledwindow undershoot.bottom, scrolledwindow undershoot.left,
+scrolledwindow undershoot.right { background: none; }
+.page > .section { margin-top: 18px; }
+.page > .section:first-child { margin-top: 0; }
+.dropzone { border: 2px dashed #3d3843; border-radius: 10px; padding: 26px 12px; }
+.drop .dropzone { border-color: #ff5a5f; background: #1a1215; }
+.dropzone .glyph { font-size: 260%; color: #5a5460; }
+.editor { background: #100f12; border: 1px solid #35313a; border-radius: 10px; padding: 4px 2px; }
+.editor textview, .editor textview text, .editor scrolledwindow, .editor viewport { background: transparent; }
 """
 
 RED, DIM = (0.90, 0.28, 0.30), (0.655, 0.624, 0.671)
@@ -205,6 +215,38 @@ def switch_row(title, hint, active, fn):
     b.pack_start(sw, False, False, 0)
     sw.get_accessible().set_name(title)
     return b, sw
+
+
+class Clamp(Gtk.Bin):
+    """Lets the page grow up to a comfortable width, then keeps it centered.
+    A maximized window shouldn't turn every slider into a runway."""
+    def __init__(self, child, width=820):
+        super().__init__()
+        self.max = width
+        self.add(child)
+
+    def do_get_request_mode(self):
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_get_preferred_width(self):
+        lo, nat = self.get_child().get_preferred_width()
+        return lo, max(lo, min(nat, self.max))
+
+    def do_get_preferred_height(self):
+        return self.get_child().get_preferred_height()
+
+    def do_get_preferred_height_for_width(self, width):
+        lo, _ = self.get_child().get_preferred_width()
+        return self.get_child().get_preferred_height_for_width(max(lo, min(width, self.max)))
+
+    def do_size_allocate(self, a):
+        self.set_allocation(a)
+        child = self.get_child()
+        lo, _ = child.get_preferred_width()
+        w = max(lo, min(a.width, self.max))
+        r = Gdk.Rectangle()
+        r.x, r.y, r.width, r.height = a.x + (a.width - w) // 2, a.y, w, a.height
+        child.size_allocate(r)
 
 
 def row(*widgets, gap=8):
@@ -862,17 +904,20 @@ class Hub(Gtk.ApplicationWindow):
     def scroller(self, child):
         sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         child.get_style_context().add_class("page")
-        sc.add(child)
+        sc.add(Clamp(child))
         return sc
 
     def column(self):
         return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=18)
 
-    def head(self, title, hint, *buttons):
+    def head(self, title, hint=None, *buttons):
+        """A section's title, with its hint and buttons. Sections get room above them (see .section)."""
         b = Gtk.Box(spacing=12, margin_bottom=4)
+        b.get_style_context().add_class("section")
         t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
         t.pack_start(label(title, "h"), False, False, 0)
-        t.pack_start(label(hint, "dim", wrap=True), False, False, 0)
+        if hint:
+            t.pack_start(label(hint, "dim", wrap=True), False, False, 0)
         b.pack_start(t, True, True, 0)
         for w in buttons:
             b.pack_start(w, False, False, 0)
@@ -927,7 +972,7 @@ class Hub(Gtk.ApplicationWindow):
         g.attach(kodi, 0, 3, 2, 1)
         col.pack_start(g, False, False, 0)
         col.pack_start(self.head("What the buttons do", "Hold PS for the second column. Let go and you're back to normal.",
-                                 button("Reset buttons", self.reset_desk)), False, False, 8)
+                                 button("Reset buttons", self.reset_desk)), False, False, 0)
         self.desk_grid = Gtk.Grid(row_spacing=6, column_spacing=14)
         self.desk_grid.get_style_context().add_class("card")
         col.pack_start(self.desk_grid, False, False, 0)
@@ -1136,7 +1181,7 @@ class Hub(Gtk.ApplicationWindow):
                 box[key] = int(v)
                 self.save_soon()
             return fn
-        col.pack_start(label("Brightness and battery", "h"), False, False, 0)
+        col.pack_start(self.head("Brightness and battery"), False, False, 0)
         g = Gtk.Grid(row_spacing=8, column_spacing=14)
         g.get_style_context().add_class("card")
         g.attach(label("Brightness"), 0, 0, 1, 1)
@@ -1182,7 +1227,7 @@ class Hub(Gtk.ApplicationWindow):
         self.fill_every()
         col.pack_start(self.head("Color events", "Colors that take over when something happens, then hand the light back.",
                                  button("Button color", lambda: self.new_rule({"type": "button", "buttons": [], "mode": "press"}, light=True)),
-                                 button("Add color event", lambda: self.new_rule({"type": "plugged"}, light=True), go=True)), False, False, 6)
+                                 button("Add color event", lambda: self.new_rule({"type": "plugged"}, light=True), go=True)), False, False, 0)
         self.light_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         col.pack_start(self.light_list, False, False, 0)
         return self.scroller(col)
@@ -1290,14 +1335,15 @@ class Hub(Gtk.ApplicationWindow):
         trim.get_style_context().add_class("card")
         col.pack_start(trim, False, False, 0)
         self.snd_msg = label("", "dim", wrap=True)
+        self.snd_msg.set_no_show_all(True)
         col.pack_start(self.snd_msg, False, False, 0)
         self.snd_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         col.pack_start(self.snd_list, False, False, 0)
-        col.pack_start(self.head("Plugging in", "Played when you connect or pull the controller's cable. Lights and the rest are in Events."), False, False, 8)
+        col.pack_start(self.head("Plugging in", "Played when you connect or pull the controller's cable. Lights and the rest are in Events."), False, False, 0)
         self.plug_grid = Gtk.Grid(row_spacing=8, column_spacing=14)
         self.plug_grid.get_style_context().add_class("card")
         col.pack_start(self.plug_grid, False, False, 0)
-        col.pack_start(label("Headphones", "h"), False, False, 8)
+        col.pack_start(self.head("Headphones"), False, False, 0)
         h = Gtk.Grid(row_spacing=6, column_spacing=14)
         h.get_style_context().add_class("card")
         sw = self.phones_sw = Gtk.Switch(active=self.cfg["use_phones"], halign=Gtk.Align.END, valign=Gtk.Align.CENTER)
@@ -1311,7 +1357,7 @@ class Hub(Gtk.ApplicationWindow):
             self.save_soon()
         sw.connect("notify::active", flip)
         words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
-        words.pack_start(label("Use my Bluetooth headphones when they're connected", "b"), False, False, 0)
+        words.pack_start(label("Use my Bluetooth headphones when they're connected"), False, False, 0)
         words.pack_start(label("Everything the pad would play goes to them instead. "
                                "Not connected? Back to the pad's own speaker.", "dim", wrap=True), False, False, 0)
         self.phones_now = label("", "dim")
@@ -1322,7 +1368,7 @@ class Hub(Gtk.ApplicationWindow):
         h.attach(label("Headphone volume"), 0, 1, 1, 1)
         h.attach(slider(self.cfg["phones_volume"], 0, 100, 5, phones_vol), 1, 1, 2, 1)
         col.pack_start(h, False, False, 0)
-        col.pack_start(label("Controller speaker", "h"), False, False, 8)
+        col.pack_start(self.head("Controller speaker"), False, False, 0)
         g = Gtk.Grid(row_spacing=4, column_spacing=14)
         g.get_style_context().add_class("card")
 
@@ -1400,8 +1446,20 @@ class Hub(Gtk.ApplicationWindow):
             card.pack_start(icon_button("user-trash-symbolic", "Delete sound", lambda sid=sid: self.delete_sound(sid)), False, False, 0)
             self.snd_list.pack_start(card, False, False, 0)
         if not self.cfg["sounds"]:
-            self.snd_list.pack_start(label("Nothing here yet. Feed it something stupid.", "dim"), False, False, 0)
+            zone = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            zone.get_style_context().add_class("dropzone")
+            zone.pack_start(label("♪", "glyph", x=0.5), False, False, 0)
+            zone.pack_start(label("Nothing here yet. Feed it something stupid.", "b", x=0.5), False, False, 0)
+            zone.pack_start(label("Drop audio or video files here, or", "dim", x=0.5), False, False, 0)
+            pick = button("Choose files…", self.pick_files)
+            pick.set_halign(Gtk.Align.CENTER)
+            zone.pack_start(pick, False, False, 4)
+            self.snd_list.pack_start(zone, False, False, 0)
         self.snd_list.show_all()
+
+    def sound_note(self, text):
+        self.snd_msg.set_text(text)
+        self.snd_msg.set_visible(bool(text))
 
     def pick_files(self):
         d = Gtk.FileChooserNative.new("Add sounds", self, Gtk.FileChooserAction.OPEN, "Add", "Cancel")
@@ -1424,7 +1482,7 @@ class Hub(Gtk.ApplicationWindow):
             return
         trim = self.trim.get_active()
         self.add_btn.set_sensitive(False)
-        self.snd_msg.set_text("Converting…")
+        self.sound_note("Converting…")
 
         def work():
             good, bad = [], []
@@ -1440,7 +1498,7 @@ class Hub(Gtk.ApplicationWindow):
             self.save()
             self.fill_sounds()
             self.add_btn.set_sensitive(True)
-            self.snd_msg.set_text("Couldn't add " + "; ".join(bad) if bad else f"Added {len(good)}.")
+            self.sound_note("Couldn't add " + "; ".join(bad) if bad else f"Added {len(good)}.")
         threading.Thread(target=work, daemon=True).start()
 
     def delete_sound(self, sid):
@@ -1476,17 +1534,18 @@ class Hub(Gtk.ApplicationWindow):
                                                    ("reverb", "Echo", 0, 100, 5)), 1):
             g.attach(label(name), 0, i, 1, 1)
             g.attach(slider(v[k], lo, hi, st, put(k)), 1, i, 1, 1)
-        col.pack_start(g, False, False, 0)
         test = Gtk.Entry(text="I live in the controller now", hexpand=True)
         say = lambda: self.do([{"type": "say", "text": test.get_text(), "where": "pad"}])
         test.connect("activate", lambda *_: say())
-        b = Gtk.Box(spacing=8)
-        b.pack_start(test, True, True, 0)
-        b.pack_start(button("Say it", say, go=True), False, False, 0)
-        col.pack_start(b, False, False, 4)
+        trial = row(test, button("Say it", say, go=True))
+        trial.set_child_packing(test, True, True, 0, Gtk.PackType.START)
+        for y, w in enumerate((label("Try it"), trial)):
+            w.set_margin_top(6)              # a little air between the knobs and the test line
+            g.attach(w, y, 4, 1, 1)
+        col.pack_start(g, False, False, 0)
 
         self.lines_msg = label("", "dim")
-        col.pack_start(self.head("Ghost lines", "One per line. The ghost picks at random.", self.lines_msg), False, False, 4)
+        col.pack_start(self.head("Ghost lines", "One per line. The ghost picks at random.", self.lines_msg), False, False, 0)
         buf = Gtk.TextBuffer()
         try:
             with open(core.LINES, encoding="utf-8") as f:
@@ -1511,9 +1570,12 @@ class Hub(Gtk.ApplicationWindow):
         self.connect("destroy", lambda *_: wait[0] and write())
         tv = Gtk.TextView(buffer=buf, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=10, right_margin=10,
                           top_margin=8, bottom_margin=8, pixels_below_lines=4)
-        sc = Gtk.ScrolledWindow(vexpand=True, min_content_height=240)
+        sc = Gtk.ScrolledWindow(vexpand=True, min_content_height=320, hscrollbar_policy=Gtk.PolicyType.NEVER)
         sc.add(tv)
-        col.pack_start(sc, True, True, 0)
+        frame = Gtk.Box()
+        frame.get_style_context().add_class("editor")
+        frame.pack_start(sc, True, True, 0)
+        col.pack_start(frame, True, True, 0)
         return self.scroller(col)
 
 
