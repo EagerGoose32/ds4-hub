@@ -16,71 +16,127 @@ import amx
 import hubcore as core
 
 CSS = b"""
-window, .page { background-color: #0c0b0d; color: #eeeaec; }
-headerbar { background: #141316; border-bottom: 1px solid #2a272c; box-shadow: none; min-height: 46px; }
-headerbar .title { color: #eeeaec; }
-headerbar button, button { background: #221f25; background-image: none; color: #eeeaec; border: 1px solid #35313a;
-  border-radius: 7px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 5px 12px; }
-button:hover { background: #2d2931; }
-headerbar button.titlebutton { background: transparent; border-color: transparent; padding: 4px 8px; }
-headerbar button.titlebutton:hover { background: #2d2931; }
-headerbar button.titlebutton.close:hover { background: #c9252d; color: #ffffff; }
-button:focus, entry:focus, switch:focus { outline: 2px solid #ff5a5f; outline-offset: 1px; }
-button:checked { background: #c9252d; border-color: #e5484d; color: #ffffff; }
-button:disabled { color: #77717b; background: #18161a; }
-button.go { background: #c9252d; border-color: #e5484d; color: #ffffff; font-weight: bold; }
-button.go:hover { background: #dd333b; }
-button.go:disabled { background: #3a1d20; border-color: #4a2529; color: #a58a8c; }
-button.flat { background: transparent; border-color: transparent; padding: 5px 8px; }
-button.flat:hover { background: #2d2931; }
-stackswitcher button { border-radius: 0; padding: 5px 16px; }
-stackswitcher button:first-child { border-radius: 7px 0 0 7px; }
-stackswitcher button:last-child { border-radius: 0 7px 7px 0; }
-.card { background: #17151a; border: 1px solid #29262d; border-radius: 10px; padding: 10px 12px; }
-.card.off label { color: #8b848f; }
-.h { font-weight: bold; font-size: 115%; }
-.b { font-weight: bold; }
-.dim { color: #a79fab; }
-.foot { background: #141316; border-top: 1px solid #2a272c; padding: 6px 14px; color: #a79fab; font-size: 92%; }
-.chip { font-weight: bold; padding: 0 6px; }
-.pill { border-radius: 10px; padding: 3px 10px; font-size: 92%; background: #29262d; color: #a79fab; }
-.pill.ok { background: #16301f; color: #8fe0a6; }
-.pill.wait { background: #33280f; color: #f0c870; }
-.pill.bad { background: #3a1d20; color: #ffb3b5; }
-.warn { background: #3a1d20; color: #ffd9da; padding: 8px 14px; }
-entry, spinbutton, textview text, textview { background: #100f12; color: #eeeaec; border-color: #35313a;
-  caret-color: #ff5a5f; box-shadow: none; }
-entry { border: 1px solid #35313a; border-radius: 7px; min-height: 30px; padding: 0 9px; }
-spinbutton { border: 1px solid #35313a; border-radius: 7px; }
-spinbutton entry { border: none; }
-spinbutton button { border: none; border-radius: 0; background: transparent; padding: 2px 6px; }
-selection, entry selection, textview text selection { background: #c9252d; color: #ffffff; }
-switch { background: #2a272e; border: 1px solid #3d3843; border-radius: 14px; }
-switch:checked { background: #c9252d; border-color: #e5484d; }
-switch slider { background: #eeeaec; border: none; border-radius: 12px; min-width: 20px; min-height: 20px; }
-scale trough { background: #2a272e; border: none; border-radius: 4px; min-height: 6px; }
-scale highlight { background: #e5484d; border: none; border-radius: 4px; }
-scale slider { background: #eeeaec; border: none; box-shadow: none; }
-scale value { color: #a79fab; }
-menu, popover, .background.csd menu { background: #1c1a1f; color: #eeeaec; }
-menu separator { background: #3d3843; min-height: 1px; margin: 4px 0; }
-menuitem:hover { background: #c9252d; color: #ffffff; }
-dialog, messagedialog, dialog .dialog-vbox, messagedialog box { background: #0c0b0d; color: #eeeaec; }
-checkbutton check { background: #100f12; border: 1px solid #5a5460; color: #ffffff; }
-checkbutton check:checked { background: #c9252d; border-color: #e5484d; }
-scrollbar, scrollbar trough { background: transparent; border: none; }
-scrollbar slider { background: #4a454f; }
-tooltip, tooltip.background { background: #1c1a1f; color: #eeeaec; }
-.drop { border: 2px dashed #ff5a5f; border-radius: 10px; }
-scrolledwindow, viewport { background-color: #0c0b0d; }
+/* the palette: change a color here and it changes everywhere */
+@define-color bg #0c0b0d;
+@define-color bar #141316;
+@define-color bar_line #2a272c;
+@define-color card #17151a;
+@define-color card_line #29262d;
+@define-color input #100f12;
+@define-color popup #1c1a1f;
+@define-color btn #221f25;
+@define-color btn_hover #2d2931;
+@define-color btn_line #35313a;
+@define-color btn_disabled #18161a;
+@define-color track #2a272e;
+@define-color track_line #3d3843;
+@define-color scroll #4a454f;
+@define-color fg #eeeaec;
+@define-color dim #a79fab;
+@define-color off_text #8b848f;
+@define-color faint #77717b;
+@define-color muted #5a5460;
+@define-color red #c9252d;
+@define-color red_line #e5484d;
+@define-color red_hover #dd333b;
+@define-color red_glow #ff5a5f;
+@define-color red_deep #3a1d20;
+@define-color red_deep_line #4a2529;
+@define-color red_deep_text #a58a8c;
+@define-color red_soft #ffb3b5;
+@define-color warn_text #ffd9da;
+@define-color drop_bg #1a1215;
+@define-color ok_bg #16301f;
+@define-color ok #8fe0a6;
+@define-color wait_bg #33280f;
+@define-color wait #f0c870;
+
+/* base */
+window, .page { background-color: @bg; color: @fg; }
+scrolledwindow, viewport { background-color: @bg; }
 scrolledwindow undershoot.top, scrolledwindow undershoot.bottom, scrolledwindow undershoot.left,
 scrolledwindow undershoot.right { background: none; }
+dialog, messagedialog, dialog .dialog-vbox, messagedialog box { background: @bg; color: @fg; }
+tooltip, tooltip.background { background: @popup; color: @fg; }
+menu, popover, .background.csd menu { background: @popup; color: @fg; }
+menu separator { background: @track_line; min-height: 1px; margin: 4px 0; }
+menuitem:hover { background: @red; color: #ffffff; }
+selection, entry selection, textview text selection { background: @red; color: #ffffff; }
+scrollbar, scrollbar trough { background: transparent; border: none; }
+scrollbar slider { background: @scroll; }
+
+/* header and footer */
+headerbar { background: @bar; border-bottom: 1px solid @bar_line; box-shadow: none; min-height: 46px; }
+headerbar .title { color: @fg; }
+headerbar button.titlebutton { background: transparent; border-color: transparent; padding: 4px 8px; }
+headerbar button.titlebutton:hover { background: @btn_hover; }
+headerbar button.titlebutton.close:hover { background: @red; color: #ffffff; }
+.chip { background: @popup; border: 1px solid @btn_line; border-radius: 13px; padding: 3px 11px 3px 9px; }
+.chip .dot { color: @muted; font-size: 80%; }
+.chip .dot.on { color: @ok; }
+.chip .dot.dead { color: @red_glow; }
+.chip .full { color: @ok; font-weight: bold; }
+.chip .mid { color: @wait; font-weight: bold; }
+.chip .low { color: @red_soft; font-weight: bold; }
+.foot { background: @bar; border-top: 1px solid @bar_line; padding: 6px 14px; color: @dim; font-size: 92%; }
+.warn { background: @red_deep; color: @warn_text; padding: 8px 14px; }
+
+/* buttons */
+headerbar button, button { background: @btn; background-image: none; color: @fg; border: 1px solid @btn_line;
+  border-radius: 7px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 5px 12px; }
+button:hover { background: @btn_hover; }
+button:focus, entry:focus, switch:focus { outline: 2px solid @red_glow; outline-offset: 1px; }
+button:checked { background: @red; border-color: @red_line; color: #ffffff; }
+button:disabled { color: @faint; background: @btn_disabled; }
+button.go { background: @red; border-color: @red_line; color: #ffffff; font-weight: bold; }
+button.go:hover { background: @red_hover; }
+button.go:disabled { background: @red_deep; border-color: @red_deep_line; color: @red_deep_text; }
+button.flat { background: transparent; border-color: transparent; padding: 5px 8px; }
+button.flat:hover { background: @btn_hover; }
+button.flat.danger:hover { background: @red_deep; color: @red_soft; }
+/* the tabs: after the button rules, so they win */
+stackswitcher button { border-radius: 0; padding: 5px 14px; min-width: 60px; }
+stackswitcher button:first-child { border-radius: 7px 0 0 7px; }
+stackswitcher button:last-child { border-radius: 0 7px 7px 0; }
+
+/* inputs */
+entry, spinbutton, textview text, textview { background: @input; color: @fg; border-color: @btn_line;
+  caret-color: @red_glow; box-shadow: none; }
+entry { border: 1px solid @btn_line; border-radius: 7px; min-height: 30px; padding: 0 9px; }
+spinbutton { border: 1px solid @btn_line; border-radius: 7px; }
+spinbutton entry { border: none; }
+spinbutton button { border: none; border-radius: 0; background: transparent; padding: 2px 6px; }
+switch { background: @track; border: 1px solid @track_line; border-radius: 14px; }
+switch:checked { background: @red; border-color: @red_line; }
+switch slider { background: @fg; border: none; border-radius: 12px; min-width: 20px; min-height: 20px; }
+scale trough { background: @track; border: none; border-radius: 4px; min-height: 6px; }
+scale highlight { background: @red_line; border: none; border-radius: 4px; }
+scale slider { background: @fg; border: none; box-shadow: none; }
+scale value { color: @dim; }
+checkbutton check { background: @input; border: 1px solid @muted; color: #ffffff; }
+checkbutton check:checked { background: @red; border-color: @red_line; }
+combobox.unset cellview { color: @faint; }
+
+/* page furniture */
 .page > .section { margin-top: 18px; }
 .page > .section:first-child { margin-top: 0; }
-.dropzone { border: 2px dashed #3d3843; border-radius: 10px; padding: 26px 12px; }
-.drop .dropzone { border-color: #ff5a5f; background: #1a1215; }
-.dropzone .glyph { font-size: 260%; color: #5a5460; }
-.editor { background: #100f12; border: 1px solid #35313a; border-radius: 10px; padding: 4px 2px; }
+.card { background: @card; border: 1px solid @card_line; border-radius: 10px; padding: 10px 12px; }
+.card.off label { color: @off_text; }
+.h { font-weight: bold; font-size: 115%; }
+.b { font-weight: bold; }
+.dim { color: @dim; }
+.key { background: @btn; border: 1px solid @btn_line; border-radius: 5px; padding: 1px 7px; font-weight: bold;
+  min-width: 14px; }
+separator.group { background: @card_line; min-height: 1px; margin: 4px 0; }
+.pill { border-radius: 10px; padding: 3px 10px; font-size: 92%; background: @card_line; color: @dim; }
+.pill.ok { background: @ok_bg; color: @ok; }
+.pill.wait { background: @wait_bg; color: @wait; }
+.pill.bad { background: @red_deep; color: @red_soft; }
+.drop { border: 2px dashed @red_glow; border-radius: 10px; }
+.dropzone { border: 2px dashed @track_line; border-radius: 10px; padding: 26px 12px; }
+.drop .dropzone { border-color: @red_glow; background: @drop_bg; }
+.dropzone .glyph { font-size: 260%; color: @muted; }
+.editor { background: @input; border: 1px solid @btn_line; border-radius: 10px; padding: 4px 2px; }
 .editor textview, .editor textview text, .editor scrolledwindow, .editor viewport { background: transparent; }
 """
 
@@ -130,6 +186,8 @@ def icon_button(icon, tip, fn):
     b.set_tooltip_text(tip)
     b.get_accessible().set_name(tip)
     b.get_style_context().add_class("flat")
+    if icon == "user-trash-symbolic":
+        b.get_style_context().add_class("danger")
     b.set_valign(Gtk.Align.CENTER)
     b.connect("clicked", lambda *_: fn())
     return b
@@ -767,7 +825,11 @@ class Hub(Gtk.ApplicationWindow):
         bar = Gtk.HeaderBar(show_close_button=True)
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=90)
         bar.set_custom_title(Gtk.StackSwitcher(stack=self.stack))
-        self.chip = label("", "chip")
+        self.chip = Gtk.Box(spacing=7, valign=Gtk.Align.CENTER)
+        self.chip.get_style_context().add_class("chip")
+        self.chip_dot, self.chip_link, self.chip_batt = label("●", "dot"), label(""), label("")
+        for w in (self.chip_dot, self.chip_link, self.chip_batt):
+            self.chip.pack_start(w, False, False, 0)
         bar.pack_start(self.chip)
         self.set_titlebar(bar)
 
@@ -860,6 +922,25 @@ class Hub(Gtk.ApplicationWindow):
         if on:
             core.ask("stop")
 
+    def show_chip(self):
+        """The header's little status pill: a dot for the link, the battery in its own color."""
+        st = self.status
+        on = bool(st and st.get("connected"))
+        dot = self.chip_dot.get_style_context()
+        dot.remove_class("on")
+        dot.remove_class("dead")
+        dot.add_class("on" if on else "dead" if not st else "off")
+        self.chip_link.set_text(("Bluetooth" if st["bt"] else "USB") if on else ("Engine off" if not st else "Controller off"))
+        b = st.get("battery") if on else None
+        sty = self.chip_batt.get_style_context()
+        for c in ("full", "mid", "low"):
+            sty.remove_class(c)
+        if b is not None:
+            sty.add_class("full" if b >= 50 else "mid" if b >= 20 else "low")
+        self.chip_batt.set_text("" if b is None else f"{b}%" + (" ⚡" if st.get("charging") else ""))
+        self.chip_batt.set_visible(b is not None)
+        self.chip.set_tooltip_text(self.status_text() + (", charging" if on and st.get("charging") else ""))
+
     def status_text(self):
         st = self.status
         if not st:
@@ -881,7 +962,7 @@ class Hub(Gtk.ApplicationWindow):
         if st != self.status:
             self.status = st
             on = st.get("connected", False)
-            self.chip.set_text(self.status_text())
+            self.show_chip()
             self.pad.on, self.pad.held = on, set(st.get("held", []))
             who = ", ".join(x.capitalize() for x in st.get("rivals") or [])
             self.rival.set_text(f"{who} also has the pad open, so it can flash its own color. The hub puts yours right back.")
@@ -985,12 +1066,23 @@ class Hub(Gtk.ApplicationWindow):
             w.destroy()
         for x, text in enumerate(("", "Normally", "Holding PS")):
             g.attach(label(text, "dim"), x, 0, 1, 1)
-        for y, b in enumerate(core.DESK_ORDER, 1):
-            name = label(core.BUTTONS[b], "b")
-            name.set_size_request(80, -1)
-            g.attach(name, 0, y, 1, 1)
+        y = 1
+        for i, b in enumerate(core.DESK_ORDER):
+            if i and b in ("up", "cross", "share"):          # triggers and sticks / d-pad / face buttons / the rest
+                sep = Gtk.Separator()
+                sep.get_style_context().add_class("group")
+                g.attach(sep, 0, y, 3, 1)
+                y += 1
+            name = label(core.BUTTONS[b], "key", x=0.5)
+            name.set_halign(Gtk.Align.START)
+            name.set_valign(Gtk.Align.CENTER)
+            cell = Gtk.Box()
+            cell.set_size_request(80, -1)
+            cell.pack_start(name, False, False, 0)
+            g.attach(cell, 0, y, 1, 1)
             for x, layer in enumerate(("map", "hold"), 1):
                 g.attach(self.desk_pick(layer, b), x, y, 1, 1)
+            y += 1
         g.show_all()
 
     def desk_pick(self, layer, b):
@@ -1006,6 +1098,12 @@ class Hub(Gtk.ApplicationWindow):
             self.save()
         w = combo(opts + [("other", "Another key…")], now, pick)
         w.set_hexpand(True)
+
+        def mark(c):                     # "Nothing" fades back so the buttons that do something stand out
+            sty = c.get_style_context()
+            (sty.add_class if not c.get_active_id() else sty.remove_class)("unset")
+        w.connect("changed", mark)
+        mark(w)
         return w
 
     def desk_other(self, layer, b):
